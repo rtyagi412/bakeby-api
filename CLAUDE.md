@@ -17,8 +17,8 @@ availability) is loaded from Flyway seed migrations. There is no admin UI or adm
 4. Customer side: JWT login, cart, checkout, order tracking
 
 ## Commands
-- Start Postgres: `docker compose up -d` · Reset DB: `/db-reset`
-- Build + all tests: `./mvnw verify` (needs Docker for Testcontainers) · Slash command: `/verify`
+- Start Postgres: `docker compose up -d` · Reset DB: `docker compose down -v && docker compose up -d`
+- Build + all tests: `./mvnw verify` (needs Docker for Testcontainers)
 - Fast compile: `./mvnw -q compile` · Format: `./mvnw spotless:apply` (if Spotless is configured)
 - Run app: `./mvnw spring-boot:run` · OpenAPI UI: http://localhost:8080/swagger-ui.html
 
@@ -62,7 +62,7 @@ Migrations: `src/main/resources/db/migration`. Tests mirror the main package str
 ## How features get built (the pipeline)
 Every feature goes through these steps, each a skill in `.claude/skills` (run `/feature-pipeline` for all of them):
 
-1. `/write-intent` -> `docs/features/<NNN>-<slug>/intent.md` (user approves)
+1. `/write-intent <idea>` -> interviews you (questions, architecture options, edge cases), then writes the requirements file `docs/features/<NNN>-<slug>/intent.md` (user approves)
 2. `/write-spec` -> `spec.md` with numbered acceptance criteria (user approves)
 3. `/write-plan` -> `plan.md`, ordered small tasks (user approves)
 4. `/build-feature` -> code, via the **implementer** agent
