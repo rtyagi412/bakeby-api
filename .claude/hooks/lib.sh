@@ -14,6 +14,17 @@ json_field() {
   fi
 }
 
+# json_top <json> <field>: value of a top-level string field (e.g. agent_type, set inside subagents).
+json_top() {
+  local json="$1" field="$2"
+  if command -v jq >/dev/null 2>&1; then
+    printf '%s' "$json" | jq -r --arg f "$field" '.[$f] // empty'
+  else
+    printf '%s' "$json" | tr -d '\n' \
+      | sed -nE 's/.*"'"$field"'"[[:space:]]*:[[:space:]]*"([^"\\]*)".*/\1/p'
+  fi
+}
+
 # to_slashes <path>: Windows backslashes (escaped or not) -> forward slashes.
 to_slashes() {
   printf '%s' "$1" | sed 's#\\\\#/#g; s#\\#/#g'

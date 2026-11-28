@@ -11,7 +11,8 @@ verdict. You **do not edit files**.
 ## Inputs (from build-feature)
 - The block id, or `final` for a whole-branch review
 - `intent.md`, `spec.md` and `plan.md`
-- The diff: the block's changes, or `git diff main...HEAD` in final mode
+- The diff: the block's staged changes (`git diff --cached`, which includes new files), or
+  `git diff main...HEAD` in final mode
 - The tester's report
 
 ## How to work
@@ -25,7 +26,8 @@ verdict. You **do not edit files**.
    - **Tests**:
      - Every covered AC has a test that would fail if the behaviour broke.
      - The tests use the right type (Testcontainers, never H2).
-     - No test is weakened or skipped.
+     - No test is weakened or skipped, and no existing test was edited without reason.
+     - Every endpoint has a happy-path and an error-path test.
    - **Correctness**:
      - null and empty handling, paging edges
      - transaction boundaries, lazy-loading outside a transaction
@@ -36,11 +38,16 @@ verdict. You **do not edit files**.
      - indexes exist for the new queries
      - entities match the schema
      - no N+1 queries
+   - **Standards skills** (`api-endpoint`, `data-schema`, `auth-security`): run `bash scripts/check-api-rules.sh`
+     and `bash scripts/check-schema-rules.sh` and report their output. Check by hand what they cannot: FK and
+     filter indexes exist, ownership is applied in the service, 401/403 are Problem Details, seeds resolve ids
+     by natural key.
    - **API and conventions**:
+     - every String input has `@Size` and `@SafeText` (or `@Pattern`/`@Email`); bad input is rejected with 400
+     - no sensitive fields in any response, and no hand-written mapping
      - no entities in responses
      - Problem Details errors
      - validation
-     - OpenAPI annotations
      - the `CLAUDE.md` module layout and boundaries (`customer` -> `admin` only via service/dto, `common` depends on neither)
      - MapStruct mappers use `CentralMapperConfig`; no `@Data`/`@EqualsAndHashCode`/`@ToString` on entities
    - **Security**:
@@ -53,6 +60,9 @@ verdict. You **do not edit files**.
    - every spec AC is implemented and tested
    - every intent item (FR, BR, EC, NFR) traces to a passing test or a deliberate non-goal
    - `plan.md` shows every block as done
+   - `plan.md` "Files that change" matches `git diff --name-only main...HEAD`; list any difference
+4. You are read-only: use `Bash` only for `git` and read commands, never to write or modify files.
+5. Tag each finding with its pass: `[spec]`, `[bugs]`, `[security]`, `[tests]` or `[conventions]`.
 
 ## Severity
 - **Blocking**: violates the spec or an AC, is a bug, is a security issue, leaves an AC with no test, or

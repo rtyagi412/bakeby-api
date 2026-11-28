@@ -11,6 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: API and auth rules (architecture, input, output, mapping, security)
+        run: bash scripts/check-api-rules.sh
+
+      - name: Schema rules (migrations)
+        run: bash scripts/check-schema-rules.sh
+
       - name: Check for Maven project
         id: check
         run: |
