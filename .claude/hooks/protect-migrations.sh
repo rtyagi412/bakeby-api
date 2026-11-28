@@ -47,7 +47,7 @@ for ref in origin/main main; do
       cat >&2 <<MSG
 Blocked: $rel is already on $ref, so it has been applied to databases.
 Editing it would break Flyway checksum validation.
-Create a new migration instead (see the add-flyway-migration skill), e.g. the next V<NNN>__... file.
+Create a new migration instead, e.g. the next V<NNN>__... file.
 If you really need to change it for a local reset, ask the user to rerun with BAKEBY_ALLOW_MIGRATION_EDIT=1.
 MSG
       exit 2

@@ -59,12 +59,21 @@ Migrations: `src/main/resources/db/migration`. Tests mirror the main package str
 - End-to-end: `@SpringBootTest` + Testcontainers for key flows only.
 - Every new endpoint gets at least one happy-path and one error-path test.
 
-## Claude Code tooling in this repo
-- Skills (`.claude/skills`): `add-flyway-migration`, `write-seed-data`, `add-jpa-entity`, `add-rest-endpoint`
-- Subagents (`.claude/agents`): `code-reviewer`, `test-writer`, `db-schema-reviewer`
-- Commands (`.claude/commands`): `/verify`, `/db-reset`, `/review-changes`, `/next-step`
-- Hooks (`.claude/settings.json`): block edits to applied migrations; at the end of a turn, format and compile
-  if Java/pom files changed. Hook scripts are bash (on Windows they run through Git Bash).
+## How features get built (the pipeline)
+Every feature goes through these steps, each a skill in `.claude/skills` (run `/feature-pipeline` for all of them):
+
+1. `/write-intent` -> `docs/features/<NNN>-<slug>/intent.md` (user approves)
+2. `/write-spec` -> `spec.md` with numbered acceptance criteria (user approves)
+3. `/write-plan` -> `plan.md`, ordered small tasks (user approves)
+4. `/build-feature` -> code, via the **implementer** agent
+5. `/test-feature` -> tests per acceptance criterion, via the **tester** agent
+6. `/review-feature` -> findings and fixes, via the **reviewer** agent
+7. `/open-pr` -> GitHub PR linking intent, spec and plan
+
+Don't write feature code without an approved plan.
+
+Hooks (`.claude/settings.json`): block edits to applied migrations; at the end of a turn, format and compile
+if Java/pom files changed. Hook scripts are bash (on Windows they run through Git Bash).
 
 ## Git
 - Branch per change, small PRs, Conventional Commit messages (`feat(catalog): ...`, `fix: ...`, `chore: ...`).
