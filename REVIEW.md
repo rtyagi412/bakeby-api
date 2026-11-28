@@ -16,10 +16,18 @@ Report findings only. Never approve or request changes, a human code owner decid
 
 ### Security
 - A non-public route without JWT authentication.
-- Request bodies without `@Valid` and Bean Validation.
+- Request bodies without `@Valid` and Bean Validation. Every client-controlled string (body, query, path,
+  header) needs `@Size` and `@SafeText` (or `@Pattern`/`@Email`); sort fields need an allow-list; queries
+  are parameterized. Bad input must be rejected with 400, not cleaned.
+- A response that exposes a password, hash, secret, key, internal field or another user's data.
+- Mapping written by hand instead of a MapStruct mapper.
 - Secrets, tokens, passwords or PII in code, logs, error bodies or committed config.
 - Entities returned from controllers, or error bodies built inside controllers
   (only `GlobalExceptionHandler` builds Problem Details).
+- Auth (`auth-security` skill): a new public route, weak password hashing, a JWT secret with a default or
+  literal value, a customer id taken from the request instead of the token, customer-owned data queried
+  without the owner, a 403 where a 404 hides another user's resource, login errors that reveal whether an
+  account exists, 401/403 not returned as Problem Details.
 - A new dependency, admin UI or write API nobody asked for.
 
 ### Compliance
@@ -32,8 +40,10 @@ Report findings only. Never approve or request changes, a human code owner decid
 - Conventions: DTOs are records, MapStruct mappers use `CentralMapperConfig`, errors use
   `ResourceNotFoundException` / `BusinessRuleException` / `ConflictException` with an `ErrorCode`,
   paths use `ApiPaths.V1` with plural kebab-case, lists return `PageResponse`.
-- Schema: snake_case plural tables, named constraints (`pk_ fk_ uq_ ck_ idx_`), migration named
-  `V<NNN>__<snake_case>.sql` with the next free number, no edit to a migration already on `main`.
+- Schema (`data-schema` skill): snake_case plural tables, named constraints (`pk_ fk_ uq_ ck_ idx_`),
+  migration named `V<NNN>__<snake_case>.sql` with the next free number, no edit to a migration already on
+  `main`, an index on every foreign key and list filter, `VARCHAR(n)` equal to the request `@Size`, seeds
+  resolve ids by natural key, no DDL mixed with seed data.
 - Tests: every new or changed endpoint has a happy-path and an error-path test, in the package that mirrors
   main. `@DataJpaTest` uses Testcontainers, never H2.
 - Commit messages follow Conventional Commits.
