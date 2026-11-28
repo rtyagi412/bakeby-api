@@ -1,24 +1,19 @@
 ---
 name: feature-pipeline
-description: Run a feature end to end - intent, spec, plan, build, test, review, open PR - pausing for user approval after intent, spec and plan. Use when the user wants to take a feature from idea to PR.
+description: Run a feature end to end - write-intent, write-spec, write-plan, then build-feature (implement/test/review loop and PR) - pausing for user approval after intent, spec and plan. Use when the user wants to take a feature from idea to PR in one go.
+argument-hint: <high-level description of the feature>
 ---
 
 # Feature pipeline
 
-Run the steps in order. Each step is its own skill; use them, don't improvise.
+Run the steps in order. Each step is its own skill, so use the skill rather than improvising.
 
-| # | Skill | Produces | Agent | Wait for approval? |
-|---|-------|----------|-------|--------------------|
-| 1 | `write-intent` | `docs/features/<NNN>-<slug>/intent.md` | - | yes |
-| 2 | `write-spec` | `spec.md` | - | yes |
-| 3 | `write-plan` | `plan.md` | - | yes |
-| 4 | `build-feature` | code on `feat/<NNN>-<slug>` | implementer | no |
-| 5 | `test-feature` | tests + passing run | tester | no |
-| 6 | `review-feature` | findings, fixes | reviewer | no |
-| 7 | `open-pr` | GitHub PR | - | - |
+| # | Skill | Produces | Wait for user approval? |
+|---|-------|----------|-------------------------|
+| 1 | `write-intent` | `docs/features/<NNN>-<slug>/intent.md` (requirements) | yes |
+| 2 | `write-spec` | `spec.md` (contract, data, ACs) | yes |
+| 3 | `write-plan` | `plan.md` (testable blocks) | yes |
+| 4 | `build-feature` | code + tests on `feat/<NNN>-<slug>`, GitHub PR | no; it loops implementer -> tester -> reviewer per block, then opens the PR |
 
-If the user starts mid-way (for example with an existing spec), begin at that step.
-If any step fails (tests red, blocking review finding), loop back to `build-feature` with the findings.
-
-## Details from Rahul
-<!-- TODO: Rahul will add specifics for the pipeline. -->
+If the user starts part-way through (for example, a spec already exists), begin at that step.
+Mark each doc **Status: Approved** only after the user says so.

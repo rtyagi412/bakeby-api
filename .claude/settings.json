@@ -19,7 +19,8 @@
     ],
     "ask": [
       "Bash(docker compose down:*)",
-      "Bash(git push:*)"
+      "Bash(git push:*)",
+      "Bash(gh pr create:*)"
     ],
     "deny": [
       "Bash(git push --force:*)",

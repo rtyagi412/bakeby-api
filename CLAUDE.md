@@ -65,10 +65,9 @@ Every feature goes through these steps, each a skill in `.claude/skills` (run `/
 1. `/write-intent <idea>` -> interviews you (questions, architecture options, edge cases), then writes the requirements file `docs/features/<NNN>-<slug>/intent.md` (user approves)
 2. `/write-spec` -> `spec.md`: API contract, data model, errors and Given/When/Then acceptance criteria traced to every intent item (user approves)
 3. `/write-plan` -> `plan.md`: the spec cut into small, ordered, independently testable blocks (B1, B2 ...) (user approves)
-4. `/build-feature` -> code, via the **implementer** agent
-5. `/test-feature` -> tests per acceptance criterion, via the **tester** agent
-6. `/review-feature` -> findings and fixes, via the **reviewer** agent
-7. `/open-pr` -> GitHub PR linking intent, spec and plan
+4. `/build-feature` -> loops **implement -> test -> review** per plan block using the **implementer**,
+   **tester** and **reviewer** subagents (max 3 rounds per block, then asks you), runs a final full
+   check, then pushes the branch and opens a GitHub PR
 
 Don't write feature code without an approved plan.
 
