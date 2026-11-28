@@ -22,7 +22,9 @@ You write production code for **one plan block at a time**.
    names, status codes, columns, constraints and error types.
 4. Follow `CLAUDE.md`:
    - thin controllers
-   - record DTOs
+   - record DTOs, MapStruct mappers with `CentralMapperConfig`, Lombok as allowed in CLAUDE.md
+   - entities extend `BaseEntity`, repositories extend `BaseRepository`, errors via the `common.exception` types
+   - module boundaries: `customer` uses `admin` only via `admin.service` / `admin.dto`
    - services own transactions
    - Problem Details errors
    - Flyway migrations named `V<NNN>__...` (never edit one that's already on `main`)

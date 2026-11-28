@@ -41,7 +41,8 @@ verdict. You **do not edit files**.
      - Problem Details errors
      - validation
      - OpenAPI annotations
-     - the `CLAUDE.md` layout
+     - the `CLAUDE.md` module layout and boundaries (`customer` -> `admin` only via service/dto, `common` depends on neither)
+     - MapStruct mappers use `CentralMapperConfig`; no `@Data`/`@EqualsAndHashCode`/`@ToString` on entities
    - **Security**:
      - authentication where the spec requires it
      - the customer comes from the JWT, never from a request parameter

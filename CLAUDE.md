@@ -5,9 +5,9 @@ Customer-side only: catalog data (stores, categories, products, variants, allerg
 availability) is loaded from Flyway seed migrations. There is no admin UI or admin API. Do not add one unless asked.
 
 ## Stack
-- Java 25, Spring Boot 4, Maven (use `./mvnw` once the wrapper exists, otherwise `mvn`)
-- PostgreSQL (local via `docker compose up -d`), Flyway migrations, Spring Data JPA (Hibernate)
-- springdoc-openapi for API docs, Bean Validation, Spring Security + JWT (customer phase)
+- Java 25, Spring Boot 4.2, Maven (`./mvnw`, on Windows `mvnw.cmd`)
+- PostgreSQL 18 (local via `docker compose up -d`), Flyway migrations, Spring Data JPA (Hibernate validates only)
+- Lombok, MapStruct, Bean Validation, springdoc-openapi, Spring Security + JWT (customer phase)
 - Tests: JUnit 5, AssertJ, Spring Boot test slices, Testcontainers PostgreSQL
 
 ## Build order (follow it, don't jump ahead)
@@ -18,32 +18,59 @@ availability) is loaded from Flyway seed migrations. There is no admin UI or adm
 
 ## Commands
 - Start Postgres: `docker compose up -d` · Reset DB: `docker compose down -v && docker compose up -d`
-- Build + all tests: `./mvnw verify` (needs Docker for Testcontainers)
-- Fast compile: `./mvnw -q compile` · Format: `./mvnw spotless:apply` (if Spotless is configured)
-- Run app: `./mvnw spring-boot:run` · OpenAPI UI: http://localhost:8080/swagger-ui.html
+- Build, format check and all tests: `./mvnw verify` (needs Docker for Testcontainers)
+- Fast compile: `./mvnw -q compile` · Format: `./mvnw spotless:apply`
+- Run app: `./mvnw spring-boot:run` · DB settings via `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`
 
-## Code layout (package-by-feature)
+## Code layout: modular monolith
 ```
 com.bakeby
-  catalog/   store/   cart/   order/   customer/   auth/
-    <feature>/  XxxController, XxxService, XxxRepository, Xxx (entity), dto/ (records)
-  common/    error handling, config, shared types
+  BakebyApplication
+  admin/        catalog: stores, categories, products, variants, allergens, availability (seed data, read-only API)
+    controller/ service/ repository/ entity/ dto/ mapper/
+  customer/     sign-up/login, cart, checkout, orders, order tracking
+    controller/ service/ repository/ entity/ dto/ mapper/
+  common/       shared kernel
+    exception/  GlobalExceptionHandler (@RestControllerAdvice), BakebyException hierarchy, ErrorCode
+    config/     JpaConfig (auditing), CentralMapperConfig (MapStruct defaults)
+    persistence/ BaseEntity (id + created_at/updated_at), BaseRepository (getRequired -> 404)
+    dto/        PageResponse
+    web/        ApiPaths (V1 = "/api/v1")
 ```
-Migrations: `src/main/resources/db/migration`. Tests mirror the main package structure.
+Module rules:
+- Request flow is **controller -> service -> repository**. Controllers never call repositories or return entities.
+- `customer` uses `admin` only through `admin.service` and `admin.dto`, never its entities or repositories.
+  `admin` never depends on `customer`. `common` depends on neither.
+- The `admin` module is the catalog. It is loaded by seed migrations and exposes **read-only** endpoints.
+  There is no admin UI or write API unless the user asks for one.
+- Migrations: `src/main/resources/db/migration`. Tests mirror the main package structure.
 
 ## Conventions
-- **Controllers** are thin: validate input, call a service, return DTOs. Never return JPA entities.
-- **DTOs** are Java `record`s in a `dto` subpackage. Map entity -> DTO in the service or a small mapper.
-- **Services** own transactions (`@Transactional(readOnly = true)` for reads).
-- **Errors**: RFC 9457 Problem Details (`ProblemDetail`) via one `@RestControllerAdvice` in `common`.
-- **REST**: plural nouns, `/api/v1/...`, kebab-case paths, camelCase JSON, paging with `page`/`size` for lists.
-- **Entities**: `Long` ids from `GENERATED ALWAYS AS IDENTITY`; lazy `@ManyToOne`; no `@Data` on entities;
-  avoid N+1 (use `@EntityGraph` or fetch joins for list endpoints).
+- **DTOs** are Java `record`s in the module's `dto` package. Request records carry Bean Validation annotations
+  and are taken with `@Valid @RequestBody`.
+- **Mappers**: MapStruct interfaces in `mapper`, always `@Mapper(config = CentralMapperConfig.class)` (Spring bean,
+  constructor injection, unmapped target field = build error). No hand-written mapping code.
+- **Lombok**:
+  - Allowed on entities and services: `@Getter`, `@Setter` (only where mutation is needed),
+    `@NoArgsConstructor(access = PROTECTED)`, `@RequiredArgsConstructor`, `@Slf4j`.
+  - Never use `@Data`, `@EqualsAndHashCode` or `@ToString` on entities. They break lazy loading and JPA identity.
+  - Records don't need Lombok.
+- **Entities** extend `BaseEntity`, so every table has `id BIGINT GENERATED ALWAYS AS IDENTITY`,
+  `created_at TIMESTAMPTZ NOT NULL` and `updated_at TIMESTAMPTZ NOT NULL`. Use lazy `@ManyToOne`. Avoid N+1 with
+  `@EntityGraph` or fetch joins on list queries.
+- **Repositories** extend `BaseRepository<T, Long>`. Use `getRequired(id, "Product")` for a 404 on missing rows.
+- **Services** own transactions (`@Transactional(readOnly = true)` for reads) and are injected with
+  `@RequiredArgsConstructor`.
+- **Errors**: throw `ResourceNotFoundException` (404), `BusinessRuleException` (422) or `ConflictException` (409),
+  or a subclass of one. Add new codes to `ErrorCode`. `GlobalExceptionHandler` turns everything into RFC 9457
+  Problem Details with a `code` field (plus `errors` for validation). Never build error bodies in controllers.
+- **REST**: `@RequestMapping(ApiPaths.V1 + "/products")`, plural nouns, kebab-case paths, camelCase JSON,
+  lists return `PageResponse` with `page`/`size`.
 - **Money**: `NUMERIC(10,2)` <-> `BigDecimal`, currency INR. Never `double`.
-- **Time**: `TIMESTAMPTZ` <-> `Instant`/`OffsetDateTime`.
+- **Time**: `TIMESTAMPTZ` <-> `Instant`, stored in UTC.
 - **Schema naming**: snake_case tables (plural) and columns, FKs named `<table>_id`, explicit constraint names
   (`pk_`, `fk_`, `uq_`, `ck_`, `idx_`).
-- Keep the MVP minimal. Prefer plain Spring over extra libraries; ask before adding a dependency.
+- Keep the MVP minimal. Ask before adding a dependency.
 
 ## Flyway rules (enforced by a hook)
 - Files: `V<NNN>__<snake_case_description>.sql`, zero-padded, next free number (V001, V002, ...).
@@ -79,29 +106,9 @@ Don't write feature code without an approved plan.
 - Config reads secrets from environment variables (`${DB_PASSWORD}`); commit only `.env.example` with dummy values.
 
 ## Formatting (enforced by hooks and the build)
-- Java and `pom.xml`: **Spotless** with google-java-format; the versions are pinned in `pom.xml`, so every
-  machine produces the same output. When creating `pom.xml`, add:
-  ```xml
-  <plugin>
-    <groupId>com.diffplug.spotless</groupId>
-    <artifactId>spotless-maven-plugin</artifactId>
-    <version>2.46.1</version>
-    <configuration>
-      <java>
-        <googleJavaFormat><version>1.28.0</version></googleJavaFormat>
-        <removeUnusedImports/>
-        <importOrder/>
-        <trimTrailingWhitespace/>
-        <endWithNewline/>
-      </java>
-      <pom><sortPom><expandEmptyElements>false</expandEmptyElements></sortPom></pom>
-    </configuration>
-    <executions>
-      <execution><goals><goal>check</goal></goals></execution>
-    </executions>
-  </plugin>
-  ```
-  `spotless:check` then runs in `verify`, so CI fails on unformatted code.
+- Java and `pom.xml`: **Spotless** with google-java-format 1.28.0 (plugin 2.46.1) and sortPom, configured
+  in `pom.xml` with pinned versions so every machine gives the same output. `spotless:check` runs in
+  `verify`, so CI fails on unformatted code. Don't remove or loosen this plugin config.
 - Other text files (`.sql`, `.yml`, `.properties`, `.sh`, `.json`, `.xml`, `.md`): LF line endings, no trailing
   whitespace (except Markdown), a single final newline. `.editorconfig` sets the same rules for IDEs.
 
