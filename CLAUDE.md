@@ -64,7 +64,7 @@ Every feature goes through these steps, each a skill in `.claude/skills` (run `/
 
 1. `/write-intent <idea>` -> interviews you (questions, architecture options, edge cases), then writes the requirements file `docs/features/<NNN>-<slug>/intent.md` (user approves)
 2. `/write-spec` -> `spec.md`: API contract, data model, errors and Given/When/Then acceptance criteria traced to every intent item (user approves)
-3. `/write-plan` -> `plan.md`, ordered small tasks (user approves)
+3. `/write-plan` -> `plan.md`: the spec cut into small, ordered, independently testable blocks (B1, B2 ...) (user approves)
 4. `/build-feature` -> code, via the **implementer** agent
 5. `/test-feature` -> tests per acceptance criterion, via the **tester** agent
 6. `/review-feature` -> findings and fixes, via the **reviewer** agent

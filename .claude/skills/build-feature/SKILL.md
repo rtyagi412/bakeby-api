@@ -12,7 +12,7 @@ Write the code for an approved plan.
 
 ## Steps
 1. Create a branch `feat/<NNN>-<slug>` from `main` if not already on one.
-2. Hand the plan to the **implementer** subagent. It works task by task and ticks each `- [ ]` in `plan.md`.
+2. Hand the plan to the **implementer** subagent. It builds one block at a time (B1, B2 ...), in order, and updates each block's status and Done-when boxes in `plan.md`.
 3. After implementation, check it compiles.
 4. Report what was built and any deviations from the plan. Next step: `test-feature`.
 
