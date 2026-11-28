@@ -60,7 +60,7 @@ Migrations: `src/main/resources/db/migration`. Tests mirror the main package str
 - Every new endpoint gets at least one happy-path and one error-path test.
 
 ## How features get built (the pipeline)
-Every feature goes through these steps, each a skill in `.claude/skills` (run `/feature-pipeline` for all of them):
+Every feature goes through these steps, each a skill in `.claude/skills`:
 
 1. `/write-intent <idea>` -> interviews you (questions, architecture options, edge cases), then writes the requirements file `docs/features/<NNN>-<slug>/intent.md` (user approves)
 2. `/write-spec` -> `spec.md`: API contract, data model, errors and Given/When/Then acceptance criteria traced to every intent item (user approves)
@@ -71,8 +71,50 @@ Every feature goes through these steps, each a skill in `.claude/skills` (run `/
 
 Don't write feature code without an approved plan.
 
-Hooks (`.claude/settings.json`): block edits to applied migrations; at the end of a turn, format and compile
-if Java/pom files changed. Hook scripts are bash (on Windows they run through Git Bash).
+## Secrets
+- Never read, print or write secret files. The `block-secrets.sh` hook enforces this for every tool call:
+  `.env*` (except `.env.example`), `application-local|prod|secret*.{properties,yml}`, `*.jks`, `*.p12`, `*.pfx`,
+  `*.pem`, `*.key`, SSH keys, `~/.m2/settings.xml`, `settings-security.xml`, `.pgpass`, `.netrc`, cloud credentials,
+  and `printenv`/`env`.
+- Config reads secrets from environment variables (`${DB_PASSWORD}`); commit only `.env.example` with dummy values.
+
+## Formatting (enforced by hooks and the build)
+- Java and `pom.xml`: **Spotless** with google-java-format; the versions are pinned in `pom.xml`, so every
+  machine produces the same output. When creating `pom.xml`, add:
+  ```xml
+  <plugin>
+    <groupId>com.diffplug.spotless</groupId>
+    <artifactId>spotless-maven-plugin</artifactId>
+    <version>2.46.1</version>
+    <configuration>
+      <java>
+        <googleJavaFormat><version>1.28.0</version></googleJavaFormat>
+        <removeUnusedImports/>
+        <importOrder/>
+        <trimTrailingWhitespace/>
+        <endWithNewline/>
+      </java>
+      <pom><sortPom><expandEmptyElements>false</expandEmptyElements></sortPom></pom>
+    </configuration>
+    <executions>
+      <execution><goals><goal>check</goal></goals></execution>
+    </executions>
+  </plugin>
+  ```
+  `spotless:check` then runs in `verify`, so CI fails on unformatted code.
+- Other text files (`.sql`, `.yml`, `.properties`, `.sh`, `.json`, `.xml`, `.md`): LF line endings, no trailing
+  whitespace (except Markdown), a single final newline. `.editorconfig` sets the same rules for IDEs.
+
+## Hooks (`.claude/settings.json`, scripts in `.claude/hooks`)
+| Hook | When | What it does |
+|------|------|--------------|
+| `block-secrets.sh` | before Read/Edit/Write/Grep/Glob/Bash | blocks access to secret files (see Secrets) |
+| `protect-migrations.sh` | before Edit/Write | blocks edits to Flyway migrations already on `main` |
+| `format-file.sh` | after Edit/Write | formats the changed file (Spotless for Java/pom, whitespace rules for text) |
+| `format-and-compile.sh` | end of turn | if Java/pom changed: requires Spotless in `pom.xml`, runs `spotless:apply compile` |
+
+The scripts are plain bash with no network access (on Windows they run through Git Bash); they use `jq` when
+it is installed and fall back to `sed`. A failing hook exits 2 and its message goes back to Claude to fix.
 
 ## Git
 - Branch per change, small PRs, Conventional Commit messages (`feat(catalog): ...`, `fix: ...`, `chore: ...`).

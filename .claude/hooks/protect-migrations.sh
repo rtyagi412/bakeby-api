@@ -5,23 +5,17 @@
 # New migration files, and migrations that only exist on your branch, are allowed.
 # Override for a deliberate local reset: BAKEBY_ALLOW_MIGRATION_EDIT=1
 set -u
+. "$(dirname "$0")/lib.sh"
 
 input="$(cat)"
 
-# Extract tool_input.file_path. Use jq when present, otherwise a sed fallback
-# (jq is often missing on Windows/Git Bash).
-if command -v jq >/dev/null 2>&1; then
-  file_path="$(printf '%s' "$input" | jq -r '.tool_input.file_path // empty')"
-else
-  file_path="$(printf '%s' "$input" | tr -d '\n' \
-    | sed -n 's/.*"file_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
-fi
+file_path="$(json_field "$input" "file_path")"
 
 [ -z "${file_path:-}" ] && exit 0
 [ "${BAKEBY_ALLOW_MIGRATION_EDIT:-0}" = "1" ] && exit 0
 
 # Normalise Windows paths (C:\\a\\b or C:\a\b) to forward slashes.
-norm="$(printf '%s' "$file_path" | sed 's#\\\\#/#g; s#\\#/#g')"
+norm="$(to_slashes "$file_path")"
 
 marker="src/main/resources/db/migration/"
 case "$norm" in

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Stop hook. When Claude finishes a turn that changed Java or Maven files,
-# format them (Spotless, if configured) and compile. A compile failure is fed
-# back to Claude (exit 2) so it fixes the error before handing back.
-# Runs once per turn instead of after every edit, because Maven start-up is slow.
+# Stop hook. When a turn changed Java or Maven files:
+#   1. require the Spotless plugin in pom.xml (formatting must be enforced by the build),
+#   2. run spotless:apply on the whole project (catches files changed through Bash),
+#   3. compile.
+# Any failure is fed back to Claude (exit 2) so it fixes it before handing back.
 set -u
+. "$(dirname "$0")/lib.sh"
 
 input="$(cat)"
 
@@ -20,17 +22,17 @@ changed="$( { git diff --name-only HEAD 2>/dev/null; git ls-files --others --exc
   | grep -E '(\.java|pom\.xml)$' || true)"
 [ -z "$changed" ] && exit 0
 
-if [ -x ./mvnw ]; then mvn=./mvnw; elif command -v mvn >/dev/null 2>&1; then mvn=mvn; else exit 0; fi
-
-goals="compile"
-if grep -q 'spotless-maven-plugin' pom.xml; then
-  goals="spotless:apply compile"
+if ! grep -q 'spotless-maven-plugin' pom.xml; then
+  echo "pom.xml has no spotless-maven-plugin. Add it exactly as described in CLAUDE.md (Formatting) so formatting is enforced." >&2
+  exit 2
 fi
 
-log="$(mktemp 2>/dev/null || echo /tmp/bakeby-compile.log)"
-if ! $mvn -q -B $goals >"$log" 2>&1; then
+mvn="$(pick_mvn)"; [ -z "$mvn" ] && exit 0
+
+log="$(mktemp 2>/dev/null || echo "${TMPDIR:-/tmp}/bakeby-compile.log")"
+if ! $mvn -q -B spotless:apply compile >"$log" 2>&1; then
   {
-    echo "Compile check failed after your changes ($mvn $goals). Fix these errors:"
+    echo "Format/compile check failed ($mvn spotless:apply compile). Fix these errors:"
     grep -E '\[ERROR\]' "$log" | head -40
   } >&2
   rm -f "$log"

@@ -16,3 +16,14 @@ target/
 # Claude Code personal settings (team settings live in .claude/settings.json)
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Secrets (never commit; see CLAUDE.md > Secrets)
+application-local.*
+application-prod.*
+application-secret*
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+*.keystore
