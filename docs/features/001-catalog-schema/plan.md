@@ -1,6 +1,6 @@
 # Plan: Catalog schema and seed data (from intent.md 2026-11-29)
 
-- **Status:** Draft
+- **Status:** accepted
 - **Spec:** [spec.md](./spec.md) · **Intent:** [intent.md](./intent.md)
 - **Branch:** `feat/001-catalog-schema`
 
